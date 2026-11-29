@@ -6,8 +6,9 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import StaffCreateForm, StaffEditForm
-from .models import StaffProfile
+from .forms import ShopSettingForm, StaffCreateForm, StaffEditForm
+from .bank import bank_info
+from .models import ShopSetting, StaffProfile
 from .roles import role_of
 
 log = logging.getLogger('hepstore.staff')
@@ -51,3 +52,18 @@ def staff_edit(request, pk):
         messages.success(request, 'Đã cập nhật nhân viên.')
         return redirect('manage_staff')
     return render(request, 'management/form.html', {'form': form, 'heading': f'Nhân viên {user.get_username()}', 'back': 'manage_staff'})
+
+
+@staff
+def shop_settings(request):
+    """Owner sets the bank account for transfer QR codes here, so nobody has to edit .env."""
+    row = ShopSetting.objects.first() or ShopSetting()
+    form = ShopSettingForm(request.POST or None, instance=row)
+    if request.method == 'POST' and form.is_valid():
+        saved = form.save(commit=False)
+        saved.updated_by = request.user
+        saved.save()
+        log.info('Tài khoản nhận tiền đổi bởi %s', request.user.get_username())
+        messages.success(request, 'Đã lưu tài khoản nhận tiền. QR chuyển khoản dùng tài khoản này từ bây giờ.')
+        return redirect('shop_settings')
+    return render(request, 'management/shop_settings.html', {'form': form, 'bank': bank_info()})

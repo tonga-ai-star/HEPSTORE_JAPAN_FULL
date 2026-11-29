@@ -1,8 +1,9 @@
+import re
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from django.utils.text import slugify
-from .models import Book,Category,Supplier,Customer,ContactMessage
+from .models import Book,Category,Supplier,Customer,ContactMessage,ShopSetting
 from .roles import role_of
 
 class StyledMixin:
@@ -27,6 +28,29 @@ class SignUpForm(StyledMixin,UserCreationForm):
         u=super().save(commit=False);u.email=self.cleaned_data['email'];u.first_name=self.cleaned_data['first_name'];
         if commit:u.save()
         return u
+
+class ShopSettingForm(StyledMixin,forms.ModelForm):
+    """Bank account for transfer QR codes, set by the owner instead of editing .env."""
+    class Meta:
+        model=ShopSetting
+        fields=['bank_bin','bank_account','bank_owner']
+    def __init__(self,*args,**kwargs):
+        from .bank import BANKS
+        super().__init__(*args,**kwargs)
+        self.fields['bank_bin']=forms.ChoiceField(label='Ngân hàng',choices=[('','Chọn ngân hàng')]+BANKS)
+        for name in ('bank_account','bank_owner'):
+            self.fields[name].required=True
+        self.fields['bank_account'].help_text='Chỉ gồm số, ví dụ 0123456789.'
+        self.fields['bank_owner'].help_text='Viết hoa không dấu đúng như trên app ngân hàng, ví dụ NGUYEN THI NGA.'
+        self.style()
+    def clean_bank_account(self):
+        value=re.sub(r'\s+','',self.cleaned_data['bank_account'])
+        if not re.fullmatch(r'\d{6,19}',value):raise forms.ValidationError('Số tài khoản chỉ gồm 6 đến 19 chữ số.')
+        return value
+    def clean_bank_owner(self):
+        value=' '.join(self.cleaned_data['bank_owner'].split()).upper()
+        if not re.fullmatch(r'[A-Z ]{2,60}',value):raise forms.ValidationError('Tên chủ tài khoản viết không dấu, chỉ chữ cái và dấu cách.')
+        return value
 
 class BookForm(StyledMixin,forms.ModelForm):
     # Plain text field so Vietnamese titles ("Sách Mới") reach clean_slug and become "sach-moi"

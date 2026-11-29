@@ -1,11 +1,14 @@
 import re
 from urllib.parse import urlencode
-from django.conf import settings
+
+from .bank import bank_info
+
 
 def qr_url(order):
-    if not all((settings.BANK_BIN,settings.BANK_ACCOUNT,settings.BANK_OWNER)):
+    bank = bank_info()
+    if not bank.ready:
         return ''
-    if not re.fullmatch(r'\d{6}', settings.BANK_BIN) or not re.fullmatch(r'\d{6,19}',settings.BANK_ACCOUNT):
+    if not re.fullmatch(r'\d{6}', bank.bin) or not re.fullmatch(r'\d{6,19}', bank.account):
         return ''
-    params=urlencode({'amount':order.total,'addInfo':order.order_code,'accountName':settings.BANK_OWNER})
-    return f'https://img.vietqr.io/image/{settings.BANK_BIN}-{settings.BANK_ACCOUNT}-compact2.png?{params}'
+    params = urlencode({'amount': order.total, 'addInfo': order.order_code, 'accountName': bank.owner})
+    return f'https://img.vietqr.io/image/{bank.bin}-{bank.account}-compact2.png?{params}'

@@ -371,3 +371,43 @@ class SecondBarcodeTests(TestCase):
         for typed in ('ISBN 978-604-1-20755-4', '9 786041 207554', ' isbn:9786041207554 '):
             resp = self.client.get(reverse('public_scan_lookup'), {'isbn': typed}, follow=True)
             self.assertContains(resp, 'Tiếng Nhật cho mọi người', msg_prefix=typed)
+
+
+@override_settings(BANK_BIN='', BANK_ACCOUNT='', BANK_OWNER='')
+class ShopSettingTests(Base):
+    """Nga: POS only offered cash because her machine had no .env bank account. The owner now sets it in the app."""
+
+    def test_pos_explains_missing_account_instead_of_hiding_qr(self):
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse('pos'))
+        self.assertContains(page, 'QR chuyển khoản (chưa có tài khoản nhận tiền)')
+        self.assertContains(page, reverse('shop_settings'))
+
+    def test_owner_saves_account_and_pos_offers_qr(self):
+        self.client.force_login(self.boss)
+        resp = self.client.post(reverse('shop_settings'), {'bank_bin': '970422', 'bank_account': '0011 0022 33',
+                                                           'bank_owner': 'nguyen  thi nga'})
+        self.assertRedirects(resp, reverse('shop_settings'))
+        page = self.client.get(reverse('pos'))
+        self.assertContains(page, '<option value="bank">QR chuyển khoản</option>', html=True)
+        from .bank import bank_info
+        self.assertEqual((bank_info().account, bank_info().owner), ('0011002233', 'NGUYEN THI NGA'))
+        o = self.web_order([(self.book.pk, 1)], method='bank')
+        from .utils import qr_url
+        self.assertIn('970422-0011002233', qr_url(o))
+
+    def test_bad_account_is_rejected(self):
+        self.client.force_login(self.boss)
+        page = self.client.post(reverse('shop_settings'), {'bank_bin': '970422', 'bank_account': 'abc',
+                                                           'bank_owner': 'Nguyễn Thị Nga'})
+        self.assertContains(page, 'Số tài khoản chỉ gồm')
+        self.assertContains(page, 'không dấu')
+
+    def test_only_manager_opens_the_page(self):
+        for person in (self.seller, self.keeper):
+            self.client.force_login(person)
+            self.assertNotEqual(self.client.get(reverse('shop_settings')).status_code, 200)
+            self.client.post(reverse('shop_settings'), {'bank_bin': '970422', 'bank_account': '999999',
+                                                        'bank_owner': 'KE GIAN'})
+        from .models import ShopSetting
+        self.assertFalse(ShopSetting.objects.exists())
