@@ -306,3 +306,37 @@ class FullAuditFixTests(Base):
             cat_queries = [q for q in ctx.captured_queries if 'FROM "shop_category"' in q['sql']
                            and 'WHERE "shop_category"."id" =' in q['sql']]
             self.assertLessEqual(len(cat_queries), 1, url)
+
+
+class OwnerOnlyDashboardTests(Base):
+    """Nga: the owner sees the whole picture, staff see less (no revenue on the overview)."""
+
+    def test_staff_overview_hides_revenue(self):
+        for person in (self.keeper, self.seller):
+            self.client.force_login(person)
+            page = self.client.get(reverse('dashboard'))
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, 'Doanh số đơn hoàn tất')
+            self.assertNotContains(page, 'Doanh số hoàn tất 7 ngày')
+        self.client.force_login(self.keeper)
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'Đơn hàng gần đây')
+        self.client.force_login(self.seller)
+        self.assertContains(self.client.get(reverse('dashboard')), 'Đơn hàng gần đây')
+
+    def test_owner_overview_shows_revenue(self):
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse('dashboard'))
+        self.assertContains(page, 'Doanh số đơn hoàn tất')
+        self.assertContains(page, 'Doanh số hoàn tất 7 ngày')
+
+
+class RealBooksImportTests(TestCase):
+    """start.py runs nhap_sach_hep on every start, also with --no-seed (no demo categories yet)."""
+
+    def test_import_works_on_empty_database_and_is_idempotent(self):
+        call_command('nhap_sach_hep', stdout=StringIO())
+        call_command('nhap_sach_hep', stdout=StringIO())
+        self.assertEqual(Book.objects.filter(isbn='9784344030039').count(), 1)
+        self.assertEqual(Book.objects.count(), 11)
+        page = self.client.get(reverse('public_scan_result', args=['9784344030039']))
+        self.assertContains(page, 'Ong mật và sấm xa')
