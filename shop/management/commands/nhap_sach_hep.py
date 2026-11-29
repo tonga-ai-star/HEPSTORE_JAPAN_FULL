@@ -53,6 +53,11 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        # Works on a fresh database too (start.py --no-seed): create the two shelves these books need.
+        for slug, name_vi, name_ja in (('van-hoc-nhat', 'Văn học & câu chuyện', '日本文学'),
+                                       ('nhat-ngu', 'Học tiếng Nhật', '日本語'),
+                                       ('van-hoa-doi-song', 'Văn hóa & đời sống', '日本の暮らし')):
+            Category.objects.get_or_create(slug=slug, defaults={'name_vi': name_vi, 'name_ja': name_ja})
         cats = {c.slug: c for c in Category.objects.all()}
         added = 0
         for isbn, vi, ja, author, publisher, cat, cover, desc in BOOKS:
@@ -62,7 +67,7 @@ class Command(BaseCommand):
             book = Book.objects.create(
                 isbn=isbn, title_vi=vi, title_ja=ja, slug=slug, author_ja=author, publisher=publisher,
                 category=cats[cat], cover=cover or 'cover-default.svg', description_vi=desc, price=PRICE,
-                stock=1, min_stock=1, allow_preorder=True, restock_days=14, featured=bool(cover))
+                stock=1, min_stock=0, allow_preorder=True, restock_days=14, featured=bool(cover))
             StockMovement.objects.create(book=book, delta=1, reason='Nhập sách thật của Hép', reference='NHAP-HEP')
             added += 1
         self.stdout.write(self.style.SUCCESS(f'Đã thêm {added} cuốn (bỏ qua {len(BOOKS) - added} cuốn đã có).'))

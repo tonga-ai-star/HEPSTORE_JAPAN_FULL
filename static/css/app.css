@@ -379,6 +379,8 @@ td .sub-cell{display:block;font-size:13px;color:var(--ink-soft)}
 .manager-main .pill{font-size:12px;padding:4px 10px}
 .empty-row{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0;color:var(--ink-soft);font-size:14px}
 .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.stats-grid--staff{grid-template-columns:repeat(2,minmax(0,1fr))}
+.manager-grid>:only-child{grid-column:1/-1}
 .stats-grid.single{grid-template-columns:minmax(0,320px)}
 .stat-card{background:var(--surface);padding:18px;border-radius:var(--radius-m);min-height:136px;display:flex;flex-direction:column;gap:6px;border-left:4px solid transparent}
 .stat-card.is-alert{border-left-color:var(--orange)}

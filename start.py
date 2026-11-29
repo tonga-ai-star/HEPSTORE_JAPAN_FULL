@@ -38,6 +38,8 @@ def main():
     run([executable,'manage.py','makemigrations','shop','--noinput'])
     run([executable,'manage.py','migrate','--noinput'])
     if not args.no_seed:run([executable,'manage.py','seed_demo'])
+    # Real Hép books (real ISBN for the barcode scanner). Idempotent: every start keeps them in the database.
+    run([executable,'manage.py','nhap_sach_hep'])
     # For local demos only: random credentials generated exactly once; never embedded in downloads.
     from tempfile import NamedTemporaryFile
     env=os.environ.copy()
