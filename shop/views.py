@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from .bank import bank_info
 from .models import Book, Category, Customer, Order, OrderItem, Supplier, PurchaseOrder, PurchaseItem, StockMovement, PaymentTransaction
 from .forms import SignUpForm, BookForm, SupplierForm, CustomerForm, ContactForm
 from .services import (BusinessError, allocate_arrivals, cancel_with_refund, change_order_status, create_order, phone_key,
@@ -120,7 +121,7 @@ def checkout(request):
         method=request.POST.get('payment_method','bank')
         if method not in ('cod','bank'):
             messages.error(request,'Phương thức thanh toán không hợp lệ.');return redirect('checkout')
-        if method=='bank' and not all((settings.BANK_BIN,settings.BANK_ACCOUNT,settings.BANK_OWNER)):
+        if method=='bank' and not bank_info().ready:
             messages.error(request,'Chuyển khoản QR chưa được cấu hình. Vui lòng chọn COD.');return redirect('checkout')
         if not name or not phone or not address:
             messages.error(request,'Cần điền đầy đủ người nhận, số điện thoại, địa chỉ.');return redirect('checkout')
@@ -405,7 +406,7 @@ def pos(request):
     if request.method=='POST':
         try:
             method=request.POST.get('payment_method','cash')
-            if method=='bank' and not all((settings.BANK_BIN,settings.BANK_ACCOUNT,settings.BANK_OWNER)):
+            if method=='bank' and not bank_info().ready:
                 raise BusinessError('Chưa cấu hình tài khoản ngân hàng để tạo QR.')
             paid=(method=='cash' and request.POST.get('received_cash')=='on')
             order=create_order(raw_lines=_input_lines(request),source='pos',payment_method=method,

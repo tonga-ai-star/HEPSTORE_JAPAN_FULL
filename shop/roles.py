@@ -12,7 +12,7 @@ WAREHOUSE_PAGES = frozenset({
 # Confirming money by hand (no SePay transaction behind it) and refunds stay with the manager, so the person
 # who sells is never the only one who says the money arrived.
 MANAGER_ONLY = frozenset({'manage_reports', 'export_orders', 'manage_staff', 'staff_add', 'staff_edit',
-                          'payment_confirm', 'order_refund'})
+                          'payment_confirm', 'order_refund', 'shop_settings'})
 ALL_PAGES = SALES_PAGES | WAREHOUSE_PAGES | MANAGER_ONLY
 ROLE_PAGES = {'manager': ALL_PAGES, 'sales': SALES_PAGES, 'warehouse': WAREHOUSE_PAGES}
 

@@ -647,3 +647,5 @@ tr.is-inactive{opacity:.6}
 .admin-host-tag{padding:4px 14px;border-radius:var(--radius-pill);background:var(--navy);color:var(--on-navy);font-size:13px;font-weight:700}
 .pay-wait.is-cancelled .pay-wait-dot{display:none}
 [data-pay-pending] [hidden]{display:none !important}
+.settings-current{display:flex;gap:8px;align-items:center;margin:0 0 16px;padding:10px 14px;border-radius:10px;background:var(--surface-2)}
+.settings-current.is-missing{color:var(--orange-ink)}

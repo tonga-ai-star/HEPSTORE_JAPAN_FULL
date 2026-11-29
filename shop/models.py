@@ -173,3 +173,23 @@ class PaymentTransaction(models.Model):
     class Meta:
         ordering=['-received_at'];verbose_name='Giao dịch tiền vào';verbose_name_plural='Giao dịch tiền vào'
         constraints=[models.UniqueConstraint(fields=['provider','provider_txn_id'],name='uniq_provider_txn')]
+
+
+class ShopSetting(models.Model):
+    """One row: the bank account shown on transfer QR codes, set by the owner in the back office.
+
+    Empty fields fall back to HEPSTORE_BANK_* in .env, so existing installs keep working.
+    """
+    bank_bin = models.CharField('Ngân hàng (mã BIN)', max_length=6, blank=True)
+    bank_account = models.CharField('Số tài khoản', max_length=19, blank=True)
+    bank_owner = models.CharField('Tên chủ tài khoản (không dấu)', max_length=60, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+
+    class Meta:
+        verbose_name = 'Cài đặt thanh toán'
+        verbose_name_plural = 'Cài đặt thanh toán'
+
+    def __str__(self):
+        return 'Cài đặt thanh toán'
