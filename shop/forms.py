@@ -34,7 +34,7 @@ class BookForm(StyledMixin,forms.ModelForm):
     slug=forms.CharField(label='Đường dẫn',max_length=220)
     class Meta:
         model=Book
-        fields=['category','supplier','title_vi','title_ja','slug','author_ja','publisher','isbn','description_vi','price','cost_price','min_stock','allow_preorder','restock_days','cover','featured','active']
+        fields=['category','supplier','title_vi','title_ja','slug','author_ja','publisher','isbn','barcode2','description_vi','price','cost_price','min_stock','allow_preorder','restock_days','cover','featured','active']
         widgets={'description_vi':forms.Textarea(attrs={'rows':4})}
     PRICE_FIELDS=('price','cost_price')
     def __init__(self,*args,actor=None,**kwargs):

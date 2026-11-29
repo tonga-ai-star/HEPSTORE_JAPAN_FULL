@@ -38,14 +38,17 @@ BOOKS = [
      'van-hoc-nhat', '', 'Tập truyện ngắn về gia đình và những điều chưa kịp nói. Giải Naoki 2016.'),
     ('9784041110508', 'Hiệu sách Muguet', 'ミュゲ書房', '伊藤調 (Ito Shirabe)', 'KADOKAWA', 'van-hoc-nhat', '',
      'Câu chuyện về một biên tập viên trẻ tiếp quản hiệu sách nhỏ của ông ngoại ở vùng quê.'),
-    # Nga sent a photo of the front cover only. The barcode number is not verified yet, so this book uses a
-    # temporary SKU: replace it with the 13 digits under the barcode on the back cover to make it scannable.
-    ('HEP-MINNA-SC1-VI', 'Tiếng Nhật cho mọi người - Sơ cấp 1 - Bản dịch và giải thích ngữ pháp (Bản mới)',
+    # Back cover photo from Nga: ISBN 978-604-1-20755-4, second barcode 8934974155904, printed price 75.000 đ.
+    ('9786041207554', 'Tiếng Nhật cho mọi người - Sơ cấp 1 - Bản dịch và giải thích ngữ pháp (Bản mới)',
      'みんなの日本語 初級I 翻訳・文法解説 ベトナム語版', '3A Network', '3A Network', 'nhat-ngu', '',
      'Sách đi kèm giáo trình Minna no Nihongo Sơ cấp 1: dịch từ vựng, hội thoại và giải thích ngữ pháp '
      'từng bài bằng tiếng Việt.'),
 ]
-SLUGS = {'HEP-MINNA-SC1-VI': 'tieng-nhat-cho-moi-nguoi-so-cap-1-ban-dich'}
+SLUGS = {'9786041207554': 'tieng-nhat-cho-moi-nguoi-so-cap-1-ban-dich'}
+# Real price / second barcode where known (from the book itself); the rest keep the placeholder PRICE.
+KNOWN = {'9786041207554': {'price': 75000, 'barcode2': '8934974155904'}}
+# Earlier versions created this book with a temporary SKU; fix it in place on databases that still have it.
+TEMP_SKU = {'HEP-MINNA-SC1-VI': '9786041207554'}
 
 
 class Command(BaseCommand):
@@ -59,6 +62,15 @@ class Command(BaseCommand):
                                        ('van-hoa-doi-song', 'Văn hóa & đời sống', '日本の暮らし')):
             Category.objects.get_or_create(slug=slug, defaults={'name_vi': name_vi, 'name_ja': name_ja})
         cats = {c.slug: c for c in Category.objects.all()}
+        for old, isbn in TEMP_SKU.items():
+            book = Book.objects.filter(isbn=old).first()
+            if book and not Book.objects.filter(isbn=isbn).exists():
+                book.isbn = isbn
+                book.barcode2 = KNOWN[isbn]['barcode2']
+                if book.price == PRICE:
+                    book.price = KNOWN[isbn]['price']
+                book.save(update_fields=['isbn', 'barcode2', 'price'])
+                self.stdout.write(f'Đã cập nhật mã thật cho: {book.title_vi}')
         added = 0
         for isbn, vi, ja, author, publisher, cat, cover, desc in BOOKS:
             slug = SLUGS.get(isbn, f'hep-{isbn}')
@@ -66,7 +78,8 @@ class Command(BaseCommand):
                 continue
             book = Book.objects.create(
                 isbn=isbn, title_vi=vi, title_ja=ja, slug=slug, author_ja=author, publisher=publisher,
-                category=cats[cat], cover=cover or 'cover-default.svg', description_vi=desc, price=PRICE,
+                category=cats[cat], cover=cover or 'cover-default.svg', description_vi=desc, price=KNOWN.get(isbn, {}).get('price', PRICE),
+                barcode2=KNOWN.get(isbn, {}).get('barcode2', ''),
                 stock=1, min_stock=0, allow_preorder=True, restock_days=14, featured=bool(cover))
             StockMovement.objects.create(book=book, delta=1, reason='Nhập sách thật của Hép', reference='NHAP-HEP')
             added += 1

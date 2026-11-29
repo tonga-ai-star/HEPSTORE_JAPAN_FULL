@@ -397,8 +397,11 @@ def social_order(request):
 @staff
 def pos(request):
     lookup=None
-    q=request.GET.get('isbn','').strip()[:30]
-    if q:lookup=Book.objects.filter(isbn__iexact=q,active=True).first()
+    from .scan_views import clean_code
+    q=clean_code(request.GET.get('isbn',''))
+    if q:
+        from .scan_views import find_book_by_code
+        lookup=find_book_by_code(q,Book.objects.filter(active=True))
     if request.method=='POST':
         try:
             method=request.POST.get('payment_method','cash')

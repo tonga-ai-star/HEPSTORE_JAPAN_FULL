@@ -129,7 +129,9 @@
   startButton.addEventListener('click', start);
   stopButton.addEventListener('click', () => { stop(); report('Camera đã tắt.'); });
   form.addEventListener('submit', (event) => {
-    const code = input.value.trim();
+    // People type what is printed: "ISBN 978-604-1-20755-4" or "9 786041 207554". Keep only the code.
+    const code = input.value.replace(/^\s*isbn[\s:]*/i, '').replace(/\s+/g, '');
+    input.value = code;
     if (!validCode(code)) {
       event.preventDefault();
       report('ISBN/SKU không hợp lệ. Chỉ dùng chữ, số, gạch nối, dấu chấm (3 đến 30 ký tự).', true);

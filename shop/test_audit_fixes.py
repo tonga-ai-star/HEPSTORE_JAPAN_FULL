@@ -340,3 +340,34 @@ class RealBooksImportTests(TestCase):
         self.assertEqual(Book.objects.count(), 11)
         page = self.client.get(reverse('public_scan_result', args=['9784344030039']))
         self.assertContains(page, 'Ong mật và sấm xa')
+
+
+class SecondBarcodeTests(TestCase):
+    """Vietnamese books print two barcodes (ISBN 978... and publisher code 893...): both must find the book."""
+
+    def setUp(self):
+        call_command('nhap_sach_hep', stdout=StringIO())
+
+    def test_both_barcodes_and_dashed_isbn_find_the_book(self):
+        for code in ('9786041207554', '978-604-1-20755-4', '8934974155904'):
+            page = self.client.get(reverse('public_scan_result', args=[code]))
+            self.assertContains(page, 'Tiếng Nhật cho mọi người', msg_prefix=code)
+
+    def test_pos_lookup_accepts_second_barcode(self):
+        boss = get_user_model().objects.create_superuser('boss2', password='StrongPassword123!')
+        self.client.force_login(boss)
+        page = self.client.get(reverse('pos'), {'isbn': '8934974155904'})
+        self.assertContains(page, 'Tiếng Nhật cho mọi người')
+
+    def test_old_temporary_sku_is_fixed_in_place(self):
+        book = Book.objects.get(isbn='9786041207554')
+        Book.objects.filter(pk=book.pk).update(isbn='HEP-MINNA-SC1-VI', barcode2='', price=380000)
+        call_command('nhap_sach_hep', stdout=StringIO())
+        book.refresh_from_db()
+        self.assertEqual((book.isbn, book.barcode2, book.price), ('9786041207554', '8934974155904', 75000))
+        self.assertEqual(Book.objects.filter(title_vi__startswith='Tiếng Nhật cho mọi người').count(), 1)
+
+    def test_typed_code_with_isbn_prefix_and_spaces_still_works(self):
+        for typed in ('ISBN 978-604-1-20755-4', '9 786041 207554', ' isbn:9786041207554 '):
+            resp = self.client.get(reverse('public_scan_lookup'), {'isbn': typed}, follow=True)
+            self.assertContains(resp, 'Tiếng Nhật cho mọi người', msg_prefix=typed)

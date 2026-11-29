@@ -39,6 +39,8 @@ class Book(models.Model):
     author_ja=models.CharField('Tác giả',max_length=140,blank=True)
     publisher=models.CharField(max_length=140,blank=True)
     isbn=models.CharField('ISBN / SKU',max_length=30,unique=True)
+    # Vietnamese books carry a second barcode (publisher code 893...) next to the ISBN; scanning either must work.
+    barcode2=models.CharField('Mã vạch phụ (893...)',max_length=30,blank=True,db_index=True)
     description_vi=models.TextField('Mô tả',blank=True)
     price=models.PositiveIntegerField('Giá (VNĐ)',validators=[MinValueValidator(1)])
     cost_price=models.PositiveIntegerField('Giá nhập (VNĐ)',default=0)
