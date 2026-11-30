@@ -4,6 +4,7 @@ import logging
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import ShopSettingForm, StaffCreateForm, StaffEditForm
@@ -17,7 +18,8 @@ staff = lambda fn: staff_member_required(fn, login_url='/tai-khoan/login/')  # n
 
 @staff
 def manage_staff(request):
-    users = get_user_model().objects.filter(is_staff=True).select_related('staff_profile').order_by('-is_active', 'username')
+    users = (get_user_model().objects.filter(Q(is_staff=True) | Q(staff_profile__isnull=False))
+             .select_related('staff_profile').distinct().order_by('-is_active', 'username'))
     rows = [{'user': u, 'role': dict(StaffProfile.ROLES).get(role_of(u) or '', 'Đã khoá')} for u in users]
     return render(request, 'management/staff.html', {'rows': rows})
 

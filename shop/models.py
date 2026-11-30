@@ -68,7 +68,8 @@ class Customer(models.Model):
 
 class Order(models.Model):
     SOURCES=[('web','Website'),('facebook','Facebook'),('instagram','Instagram'),('pos','Tại quầy')]
-    STATUSES=[('new','Mới tạo'),('confirmed','Đã xác nhận'),('packing','Đang đóng gói'),('shipped','Đang giao'),('completed','Hoàn tất'),('cancelled','Đã hủy')]
+    STATUSES=[('new','Mới tạo'),('confirmed','Đã xác nhận'),('packing','Đang đóng gói'),('shipped','Đang giao, chờ khách nhận'),('completed','Hoàn tất, khách đã nhận'),('cancelled','Đã hủy')]
+    TODO_STATUSES=('new','confirmed','packing')  # still needs work from the shop, whatever the channel
     METHODS=[('bank','QR chuyển khoản'),('cod','COD'),('cash','Tiền mặt')]
     PAYMENT_STATUSES=[('unpaid','Chưa thanh toán'),('paid','Đã xác nhận thanh toán'),('refunded','Đã hoàn tiền')]
     PAID_VIA=[('manual','Nhân viên xác nhận'),('sepay','Tự động qua SePay'),('pos_cash','Tiền mặt tại quầy')]
@@ -86,6 +87,7 @@ class Order(models.Model):
     subtotal=models.PositiveIntegerField(default=0)
     shipping_fee=models.PositiveIntegerField(default=0)
     total=models.PositiveIntegerField(default=0)
+    delivery_eta=models.DateField('Ngày giao dự kiến',null=True,blank=True)
     created_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name='created_orders')
     payment_confirmed_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True,related_name='payments_confirmed')
     paid_at=models.DateTimeField(null=True,blank=True)
@@ -95,6 +97,14 @@ class Order(models.Model):
     created_at=models.DateTimeField(auto_now_add=True,db_index=True)
     updated_at=models.DateTimeField(auto_now=True)
     def __str__(self):return self.order_code
+    @property
+    def eta(self):
+        """Day the customer can expect the books: what staff set, else an estimate from the arrival or order date."""
+        if self.source=='pos' or self.status in ('completed','cancelled'):return None
+        if self.delivery_eta:return self.delivery_eta
+        from datetime import timedelta
+        start=self.expected_date or timezone.localdate(self.created_at)
+        return start+timedelta(days=settings.DELIVERY_DAYS)
     class Meta:ordering=['-created_at'];verbose_name='Đơn hàng';verbose_name_plural='Đơn hàng'
 
 class OrderItem(models.Model):

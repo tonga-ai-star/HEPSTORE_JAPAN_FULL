@@ -1,7 +1,7 @@
 {% extends 'management/base.html' %}{% block manage_title %}Đơn Facebook / Instagram{% endblock %}{% block manage_content %}
 <div class="manager-heading"><div><h1>Nhập đơn Facebook / Instagram</h1><p>Nhập bằng dữ liệu khách cung cấp qua tin nhắn; giá lấy từ bảng sách, không nhập giá tùy ý.</p></div><a href="{% url 'manage_orders' %}" class="btn btn-ghost"><i class="ph ph-arrow-left" aria-hidden="true"></i>Đơn hàng</a></div>
 <form method="post" class="paper-panel form-stack form-wide">{% csrf_token %}
-<div class="two-fields"><label>Kênh nguồn<select name="source"><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select></label><label>Thanh toán<select name="payment_method"><option value="cod">COD</option>{% if bank_configured %}<option value="bank">QR chuyển khoản</option>{% endif %}<option value="cash">Tiền mặt (chưa xác nhận)</option></select></label></div>
+<div class="two-fields"><label>Kênh nguồn<select name="source"><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select></label><label>Thanh toán<select name="payment_method"><option value="cod">COD</option>{% if bank_configured %}<option value="bank">QR chuyển khoản</option>{% else %}<option value="bank" disabled>QR chuyển khoản (chưa có tài khoản nhận tiền)</option>{% endif %}<option value="cash">Tiền mặt (chưa xác nhận)</option></select></label></div>
 <div class="two-fields"><label>Họ tên khách<input name="full_name" required maxlength="150"></label><label>Số điện thoại<input name="phone" required maxlength="30"></label></div>
 <label>Email (nếu có)<input type="email" name="email" maxlength="254"></label>
 <label>Địa chỉ giao<textarea name="address" rows="2"></textarea></label>

@@ -1,3 +1,4 @@
+import re
 """Regression tests for the MEDIUM/LOW findings in _workspace/06_auditor_report.md."""
 from datetime import timedelta
 from io import StringIO
@@ -411,3 +412,71 @@ class ShopSettingTests(Base):
                                                         'bank_owner': 'KE GIAN'})
         from .models import ShopSetting
         self.assertFalse(ShopSetting.objects.exists())
+
+
+@override_settings(BANK_BIN='970422', BANK_ACCOUNT='0011002233', BANK_OWNER='HEP TEST')
+class NgaRound30Tests(Base):
+    """Nga 30/11: admin-added staff, QR payment link, all-channel to-do count, delivery date on lookup."""
+
+    def test_user_given_a_role_in_django_admin_shows_in_back_office(self):
+        self.client.force_login(self.boss)
+        u = get_user_model().objects.create_user('nv_moi', password='StrongPassword123!')
+        now = timezone.localtime()
+        data = {'username': 'nv_moi', 'first_name': 'Nhân viên mới', 'last_name': '', 'email': '', 'is_active': 'on',
+                'last_login_0': '', 'last_login_1': '', 'date_joined_0': now.strftime('%Y-%m-%d'),
+                'date_joined_1': now.strftime('%H:%M:%S'),
+                'staff_profile-TOTAL_FORMS': '1', 'staff_profile-INITIAL_FORMS': '0',
+                'staff_profile-MIN_NUM_FORMS': '0', 'staff_profile-MAX_NUM_FORMS': '1',
+                'staff_profile-0-role': 'warehouse', 'staff_profile-0-phone': '', 'staff_profile-0-user': u.pk}
+        resp = self.client.post(f'/admin/auth/user/{u.pk}/change/', data)
+        self.assertEqual(resp.status_code, 302, resp.content[:2000])
+        u.refresh_from_db()
+        self.assertTrue(u.is_staff)
+        self.assertEqual(u.staff_profile.role, 'warehouse')
+        self.assertContains(self.client.get(reverse('manage_staff')), 'nv_moi')
+
+    def test_payment_link_opens_qr_page_only_with_the_right_token(self):
+        o = self.web_order([(self.book.pk, 1)], method='bank')
+        self.client.force_login(self.seller)
+        detail = self.client.get(reverse('manage_order_detail', args=[o.pk])).content.decode()
+        link = re.search(r'value="(https?://[^"]*/tra-tien/[^"]+)"', detail).group(1)
+        self.assertIn('img.vietqr.io', detail)
+        guest = self.client_class()
+        resp = guest.get(link.split('://', 1)[1].split('/', 1)[1].join(['/', '']))
+        self.assertRedirects(resp, reverse('order_success', args=[o.order_code]))
+        self.assertContains(guest.get(resp.url), o.order_code)
+        self.assertEqual(guest.get(reverse('pay_link', args=[o.order_code, 'sai-token'])).status_code, 404)
+
+    def test_social_cod_order_can_switch_to_qr(self):
+        o = create_order(raw_lines=[(self.book.pk, 1)], source='facebook', payment_method='cod', full_name='Khách FB',
+                         phone='0901234567', address='Huế', shipping_fee=0, user=self.seller)
+        self.client.force_login(self.seller)
+        self.client.post(reverse('order_switch_bank', args=[o.pk]))
+        o.refresh_from_db()
+        self.assertEqual(o.payment_method, 'bank')
+        self.assertContains(self.client.get(reverse('manage_order_detail', args=[o.pk])), 'Gửi cho khách trả tiền')
+
+    def test_paid_facebook_order_still_counts_as_to_do(self):
+        o = create_order(raw_lines=[(self.book.pk, 1)], source='facebook', payment_method='bank', full_name='Khách FB',
+                         phone='0901234567', address='Huế', shipping_fee=0, user=self.seller)
+        mark_paid(o.pk, None, via='sepay')  # paid orders move to "confirmed" but still need packing and shipping
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse('dashboard'))
+        self.assertEqual(page.context['new_count'], 1)
+        self.assertContains(page, 'Đang giao, chờ khách nhận')
+        listing = self.client.get(reverse('manage_orders'), {'status': 'todo'})
+        self.assertContains(listing, o.order_code)
+
+    def test_lookup_shows_delivery_date_and_items(self):
+        o = self.web_order([(self.book.pk, 2)])
+        resp = self.client.post(reverse('track_order'), {'order_code': o.order_code, 'phone': o.phone})
+        self.assertContains(resp, 'Dự kiến nhận hàng')
+        self.assertContains(resp, '(ước tính')
+        self.assertContains(resp, '× 2')
+        self.client.force_login(self.seller)
+        day = timezone.localdate() + timedelta(days=5)
+        self.client.post(reverse('order_eta', args=[o.pk]), {'delivery_eta': day.isoformat()})
+        self.client.logout()
+        resp = self.client.post(reverse('track_order'), {'order_code': o.order_code, 'phone': o.phone})
+        self.assertContains(resp, day.strftime('%d/%m/%Y'))
+        self.assertNotContains(resp, '(ước tính')

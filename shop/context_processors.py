@@ -3,6 +3,12 @@ from .models import Category
 from .bank import bank_info
 from .roles import allowed_pages, role_of
 
+def shop_base(request):
+    """Absolute base URL of the shop site (customer links must open there, not on the admin host)."""
+    _, _, port = request.get_host().lower().partition(':')
+    host = settings.SHOP_HOST or request.get_host().split(':')[0]
+    return f"{request.scheme}://{host}{':' + port if port else ''}"
+
 def site_context(request):
     host,_,port=request.get_host().lower().partition(':')
     on_admin_host=bool(settings.ADMIN_HOST and settings.SHOP_HOST and host==settings.ADMIN_HOST.lower())

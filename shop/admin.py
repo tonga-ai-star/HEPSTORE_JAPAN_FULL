@@ -64,3 +64,41 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
 class StaffProfileAdmin(admin.ModelAdmin):
     list_display = ('user', 'role', 'phone')
     list_filter = ('role',)
+
+
+# Accounts added in Django admin must show up in the back office: give them a role here, and having a role
+# turns on "staff status" so they can log in to the admin site (quantri).
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin  # noqa: E402
+
+
+class StaffProfileInline(admin.StackedInline):
+    model = StaffProfile
+    can_delete = False
+    extra = 1
+    max_num = 1
+    fields = ('role', 'phone')
+    verbose_name = 'Vai trò trong khu quản trị'
+    verbose_name_plural = 'Vai trò trong khu quản trị (chọn để nhân viên vào được trang quản trị)'
+
+
+User = get_user_model()
+if admin.site.is_registered(User):
+    admin.site.unregister(User)
+
+
+@admin.register(User)
+class HepUserAdmin(BaseUserAdmin):
+    inlines = [StaffProfileInline]
+    list_display = ('username', 'first_name', 'is_staff', 'is_active', 'is_superuser')
+
+    def get_inline_instances(self, request, obj=None):
+        # The "add user" page only takes username + password; the role is chosen on the next page.
+        return super().get_inline_instances(request, obj) if obj else []
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        user = form.instance
+        if StaffProfile.objects.filter(user=user).exists() and not user.is_staff:
+            user.is_staff = True
+            user.save(update_fields=['is_staff'])

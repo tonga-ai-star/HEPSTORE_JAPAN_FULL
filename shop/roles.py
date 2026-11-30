@@ -1,7 +1,7 @@
 """Back-office roles: which management pages each role may open."""
 SALES_PAGES = frozenset({
     'dashboard', 'manage_orders', 'manage_order_detail', 'order_status',
-    'pos', 'social_order', 'manage_customers', 'customer_add', 'customer_edit', 'customer_detail',
+    'pos', 'social_order', 'order_switch_bank', 'order_eta', 'manage_customers', 'customer_add', 'customer_edit', 'customer_detail',
     'manage_payments', 'payment_resolve', 'payments_latest',
 })
 WAREHOUSE_PAGES = frozenset({

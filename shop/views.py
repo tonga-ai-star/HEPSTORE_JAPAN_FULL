@@ -1,10 +1,12 @@
 from collections import Counter
+import datetime
 from datetime import timedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Q, Sum
@@ -13,8 +15,10 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.http import require_POST
 from .bank import bank_info
+from .context_processors import shop_base
 from .models import Book, Category, Customer, Order, OrderItem, Supplier, PurchaseOrder, PurchaseItem, StockMovement, PaymentTransaction
 from .forms import SignUpForm, BookForm, SupplierForm, CustomerForm, ContactForm
 from .services import (BusinessError, allocate_arrivals, cancel_with_refund, change_order_status, create_order, phone_key,
@@ -209,7 +213,8 @@ def dashboard(request):
        'low_count':Book.objects.filter(stock__lte=F('min_stock')).count(),
        'customer_count':Customer.objects.count(),
        'order_count':Order.objects.count(),
-       'new_count':Order.objects.filter(status='new').count(),
+       'new_count':Order.objects.filter(status__in=Order.TODO_STATUSES).count(),
+       'todo_by_status':{s:n for s,n in Order.objects.filter(status__in=Order.TODO_STATUSES+('shipped',)).values_list('status').annotate(n=Count('id'))},
        'revenue':Order.objects.filter(status='completed').aggregate(s=Sum('total'))['s'] or 0,
        'collected':Order.objects.filter(payment_status='paid').aggregate(s=Sum('total'))['s'] or 0,
        'latest':Order.objects.select_related('customer')[:8],
@@ -339,6 +344,7 @@ def manage_orders(request):
     if q:orders=orders.filter(Q(order_code__icontains=q)|Q(phone__icontains=q)|Q(full_name__icontains=q))
     if source in dict(Order.SOURCES):orders=orders.filter(source=source)
     if status in dict(Order.STATUSES):orders=orders.filter(status=status)
+    elif status=='todo':orders=orders.filter(status__in=Order.TODO_STATUSES)
     return render(request,'management/orders.html',{'orders':orders[:200],'q':q,'source':source,'status':status,'sources':Order.SOURCES,'statuses':Order.STATUSES})
 
 @staff
@@ -351,7 +357,11 @@ def manage_order_detail(request,pk):
         nexts=[k for k in nexts if k not in ('packing','shipped','completed')]  # blocked until the money arrives
     if order.payment_status=='paid':
         nexts=[k for k in nexts if k!='cancelled']  # paid orders are cancelled only through the refund form
-    return render(request,'management/order_detail.html',{'order':order,'qr':qr_url(order),'next_statuses':[(k,dict(Order.STATUSES)[k]) for k in nexts]})
+    pay_link=''
+    if order.payment_method=='bank' and order.payment_status=='unpaid' and order.status!='cancelled':
+        pay_link=shop_base(request)+reverse('pay_link',args=[order.order_code,pay_token(order.order_code)])
+    return render(request,'management/order_detail.html',{'order':order,'qr':qr_url(order),'pay_link':pay_link,
+        'next_statuses':[(k,dict(Order.STATUSES)[k]) for k in nexts]})
 
 @staff
 @require_POST
@@ -359,6 +369,48 @@ def order_status(request,pk):
     try:change_order_status(pk,request.POST.get('status',''),request.user);messages.success(request,'Đã cập nhật trạng thái.')
     except BusinessError as exc:messages.error(request,str(exc))
     return redirect('manage_order_detail',pk=pk)
+
+@staff
+@require_POST
+def order_switch_bank(request,pk):
+    """Customer chose to pay a Facebook / Instagram / web order by transfer after all: switch it to QR."""
+    order=get_object_or_404(Order,pk=pk)
+    if order.payment_status!='unpaid' or order.status=='cancelled' or order.source=='pos':
+        messages.error(request,'Chỉ đổi sang QR cho đơn chưa thu tiền, chưa hủy.')
+    elif not bank_info().ready:
+        messages.error(request,'Chưa có tài khoản nhận tiền. Chủ cửa hàng vào Tài khoản nhận tiền để nhập.')
+    else:
+        Order.objects.filter(pk=pk,payment_status='unpaid').update(payment_method='bank',updated_at=timezone.now())
+        messages.success(request,'Đã đổi sang QR chuyển khoản. Gửi link thanh toán bên dưới cho khách.')
+    return redirect('manage_order_detail',pk=pk)
+
+@staff
+@require_POST
+def order_eta(request,pk):
+    """Staff set the day the parcel should reach the customer; shown on the customer's order lookup."""
+    order=get_object_or_404(Order,pk=pk)
+    raw=request.POST.get('delivery_eta','').strip()
+    try:
+        eta=datetime.date.fromisoformat(raw) if raw else None
+    except ValueError:
+        messages.error(request,'Ngày giao dự kiến không hợp lệ.');return redirect('manage_order_detail',pk=pk)
+    if eta and not (timezone.localdate(order.created_at)<=eta<=timezone.localdate()+datetime.timedelta(days=120)):
+        messages.error(request,'Ngày giao dự kiến phải từ ngày đặt tới tối đa 120 ngày tới.');return redirect('manage_order_detail',pk=pk)
+    Order.objects.filter(pk=pk).update(delivery_eta=eta,updated_at=timezone.now())
+    messages.success(request,'Đã lưu ngày giao dự kiến, khách tra cứu đơn sẽ thấy ngày này.' if eta else 'Đã bỏ ngày giao, khách thấy ngày ước tính.')
+    return redirect('manage_order_detail',pk=pk)
+
+def pay_token(code):
+    """Short signature so a payment link works for the customer it was sent to, without guessing other orders."""
+    return signing.Signer(salt='hep-pay-link').sign(code).rsplit(':',1)[1][:16]
+
+def pay_link(request,code,token):
+    """Link staff send on Facebook / Zalo: opens the order's QR page (live payment status) for this order only."""
+    order=get_object_or_404(Order,order_code=code)
+    if not constant_time_compare(token,pay_token(code)):raise Http404()
+    codes=request.session.get('hep_recent_orders',[])
+    if code not in codes:request.session['hep_recent_orders']=(codes+[code])[-20:]
+    return redirect('order_success',code=code)
 
 @staff
 @require_POST
