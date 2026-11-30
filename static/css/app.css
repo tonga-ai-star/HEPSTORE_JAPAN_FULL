@@ -378,8 +378,18 @@ td .sub-cell{display:block;font-size:13px;color:var(--ink-soft)}
 .none{font-size:13px;color:var(--ink-soft)}
 .manager-main .pill{font-size:12px;padding:4px 10px}
 .empty-row{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0;color:var(--ink-soft);font-size:14px}
-.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
-.stats-grid--staff{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:24px}
+.stat-link{display:inline-block;margin-top:8px;font-size:14px;font-weight:600;color:var(--navy)}
+.pay-share{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)}
+.pay-share h3{margin:0 0 8px;font-size:16px}
+.pay-share label{display:block;margin-bottom:10px;font-size:14px}
+.copy-row{display:flex;gap:8px;margin-top:4px}
+.copy-row input{flex:1;min-width:0;font-size:13px}
+.eta-form{align-items:center;gap:12px}
+.eta-controls{display:flex;gap:8px;align-items:center}
+.track-items{margin:12px 0;padding:0;list-style:none}
+.track-items li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.track-eta{font-size:18px}
 .manager-grid>:only-child{grid-column:1/-1}
 .stats-grid.single{grid-template-columns:minmax(0,320px)}
 .stat-card{background:var(--surface);padding:18px;border-radius:var(--radius-m);min-height:136px;display:flex;flex-direction:column;gap:6px;border-left:4px solid transparent}

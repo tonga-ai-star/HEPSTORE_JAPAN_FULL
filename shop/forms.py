@@ -60,6 +60,8 @@ class BookForm(StyledMixin,forms.ModelForm):
         model=Book
         fields=['category','supplier','title_vi','title_ja','slug','author_ja','publisher','isbn','barcode2','description_vi','price','cost_price','min_stock','allow_preorder','restock_days','cover','featured','active']
         widgets={'description_vi':forms.Textarea(attrs={'rows':4})}
+        labels={'category':'Danh mục','supplier':'Nhà cung cấp','publisher':'Nhà xuất bản','cover':'Ảnh bìa (tên file trong static/img)',
+                'featured':'Nổi bật trên trang chủ','active':'Đang bán'}
     PRICE_FIELDS=('price','cost_price')
     def __init__(self,*args,actor=None,**kwargs):
         super().__init__(*args,**kwargs);self.style()

@@ -3,7 +3,7 @@
 <div class="stats-grid{% if 'manage_reports' not in allowed_pages %} stats-grid--staff{% endif %}">
 {% if 'manage_reports' in allowed_pages %}<div class="stat-card" data-reveal><span>Doanh số đơn hoàn tất</span><strong data-count>{{ revenue|money }}</strong><small>Đơn có trạng thái Hoàn tất</small></div>
 <div class="stat-card" data-reveal><span>Giá trị đơn xác nhận đã thu</span><strong data-count>{{ collected|money }}</strong><small>Nhân viên xác nhận tiền thực thu</small></div>{% endif %}
-<div class="stat-card{% if new_count > 0 %} is-alert{% endif %}" data-reveal><span>Đơn cần xử lý</span><strong data-count>{{ new_count }}</strong><small>{{ order_count }} đơn hàng tổng cộng</small></div>
+<div class="stat-card{% if new_count > 0 %} is-alert{% endif %}" data-reveal><span>Đơn cần xử lý</span><strong data-count>{{ new_count }}</strong><small>{{ todo_by_status.new|default:0 }} chờ xác nhận, {{ todo_by_status.confirmed|default:0 }} chờ đóng gói, {{ todo_by_status.packing|default:0 }} đang đóng gói. Mọi kênh: web, Facebook, Instagram, tại quầy.</small>{% if 'manage_orders' in allowed_pages %}<a class="stat-link" href="{% url 'manage_orders' %}?status=todo">Xem đơn cần xử lý</a>{% endif %}</div><div class="stat-card" data-reveal><span>Đang giao, chờ khách nhận</span><strong data-count>{{ todo_by_status.shipped|default:0 }}</strong><small>Khách nhận rồi thì bấm Hoàn tất trong đơn.</small>{% if 'manage_orders' in allowed_pages %}<a class="stat-link" href="{% url 'manage_orders' %}?status=shipped">Xem đơn đang giao</a>{% endif %}</div>
 <div class="stat-card" data-reveal><span>Tồn kho thấp</span><strong data-count>{{ low_count }}</strong><small>{{ total_books }} đầu sách, {{ customer_count }} hồ sơ khách</small></div>
 </div>
 <div class="manager-grid">

@@ -73,6 +73,8 @@ CSRF_COOKIE_HTTPONLY=True
 X_FRAME_OPTIONS='DENY'
 # Unconfirmed, unpaid web orders release their stock after this many days; each phone may hold at most this many open web orders.
 ORDER_HOLD_DAYS=int(os.environ.get('HEPSTORE_ORDER_HOLD_DAYS','3'))
+# Days from confirmed (or from books arriving, for pre-orders) to the customer's door, used when staff set no date.
+DELIVERY_DAYS=int(os.environ.get('HEPSTORE_DELIVERY_DAYS','3'))
 MAX_OPEN_WEB_ORDERS=int(os.environ.get('HEPSTORE_MAX_OPEN_WEB_ORDERS','3'))
 # Bank configuration; leave unconfigured until you replace with YOUR real details.
 BANK_BIN=os.environ.get('HEPSTORE_BANK_BIN','').strip()
